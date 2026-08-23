@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dishwasher Tycoon - Easy to Hard Progression</title>
+    <style>
+        * { 
+            box-sizing: border-box; 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; 
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        body { 
+            background: #0f172a; 
+            color: #f8fafc; 
+            margin: 0; 
+            padding: 10px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            min-height: 100vh;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 6px;
+        }
+        .money-display {
+            font-size: 1.8rem;
+            color: #4ade80;
+            font-weight: 800;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+            margin: 2px 0;
+        }
+        .cps-display {
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+        .game-wrapper { 
+            display: flex; 
+            flex-direction: column;
+            gap: 8px; 
+            background: #1e293b; 
+            padding: 10px; 
+            border-radius: 12px; 
+            box-shadow: 0 8px 20px rgba(0,0,0,0.5); 
+            width: 100%;
+            max-width: 420px;
+        }
+        canvas { 
+            background: #000; 
+            border: 2px solid #334155; 
+            border-radius: 8px; 
+            width: 100%;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            display: block;
+        }
+        .stat-grid { 
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            background: #0f172a; 
+            padding: 8px; 
+            border-radius: 8px; 
+            font-family: monospace; 
+            font-size: 0.75rem; 
+        }
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .stat-label {
+            color: #94a3b8;
+            font-size: 0.65rem;
+        }
+        .stat-value { 
+            color: #38bdf8; 
+            font-weight: bold; 
+            font-size: 0.85rem;
+        }
+        .shop-title {
+            font-size: 0.85rem;
+            font-weight: bold;
+            color: #f1f5f9;
+            margin-top: 2px;
+        }
+        .upgrades-container {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 190px;
+            overflow-y: auto;
+            touch-action: pan-y;
+            padding-right: 4px;
+        }
+        .upgrade-btn {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #334155;
+            border: 1px solid #475569;
+            color: white;
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-align: left;
+            touch-action: manipulation;
+        }
+        .upgrade-btn:disabled {
+            opacity: 0.4;
+            background: #1e293b;
+        }
+        .upgrade-btn:active:not(:disabled) {
+            transform: scale(0.98);
+            background: #0284c7;
+        }
+        .upgrade-info {
+            display: flex;
+            flex-direction: column;
+        }
+        .upgrade-name {
+            font-size: 0.8rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .color-badge {
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            display: inline-block;
+            border: 1px solid rgba(255,255,255,0.5);
+        }
+        .upgrade-desc {
+            font-size: 0.65rem;
+            color: #cbd5e1;
+        }
+        .upgrade-cost {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #4ade80;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="money-display" id="moneyDisplay">$0.00</div>
+    <div class="cps-display" id="cpsDisplay">Auto-income: $0.00/sec</div>
+</div>
+
+<div class="game-wrapper">
+    <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+    <div class="stat-grid">
+        <div class="stat-item">
+            <span class="stat-label">PLATE STYLE & DIFFICULTY</span>
+            <span id="plateStyle" class="stat-value" style="color: #f8fafc;">White Round</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">REWARD / DISH</span>
+            <span id="dishValue" class="stat-value">$5.00</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">CLEANLINESS</span>
+            <span id="cleanProgress" class="stat-value">0%</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">ACTIVE SPONGE</span>
+            <span id="spongeName" class="stat-value" style="color: #fef08a;">Yellow Classic</span>
+        </div>
+    </div>
+
+    <div class="shop-title">🧽 KITCHEN & SPONGE UPGRADES</div>
+    <div class="upgrades-container">
+        <button id="buySponge" class="upgrade-btn">
+            <div class="upgrade-info">
+                <span class="upgrade-name">
+                    <span id="spongeBadge" class="color-badge" style="background: #22c55e;"></span>
+                    <span id="nextSpongeTitle">Green Scrubbie</span>
+                </span>
+                <span class="upgrade-desc" id="nextSpongeDesc">+100% Scrubbing Power & Value</span>
+            </div>
+            <span class="upgrade-cost" id="costSponge">$15</span>
+        </button>
+
+        <button id="buyAuto" class="upgrade-btn">
+            <div class="upgrade-info">
+                <span class="upgrade-name">🤖 Auto Helper (Lvl <span id="lvlAuto">0</span>)</span>
+                <span class="upgrade-desc">Auto-scrubs plates every second</span>
+            </div>
+            <span class="upgrade-cost" id="costAuto">$25</span>
+        </button>
+
+        <button id="buyRestaurant" class="upgrade-btn">
+            <div class="upgrade-info">
+                <span class="upgrade-name">🏰 Next Kitchen Rank (Lvl <span id="lvlRest">1</span>)</span>
+                <span class="upgrade-desc">Unlocks harder dirty dishes & bigger payouts!</span>
+            </div>
+            <span class="upgrade-cost" id="costRest">$100</span>
+        </button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Economy & Game State
+let balance = 0.00;
+let baseScrubValue = 0.10;
+let currentSpongeIndex = 0;
+let autoLevel = 0;
+let restLevel = 1;
+
+let costAuto = 25;
+let costRest = 100;
+
+// Sponge Upgrades Catalog
+const SPONGE_UPGRADES = [
+    { name: "Yellow Classic", color: "#eab308", border: "#ca8a04", mult: 1.0, power: 1.0, cost: 0 },
+    { name: "Green Scrubbie", color: "#22c55e", border: "#15803d", mult: 2.0, power: 2.2, cost: 15 },
+    { name: "Blue Microfiber", color: "#06b6d4", border: "#0891b2", mult: 5.0, power: 4.5, cost: 60 },
+    { name: "Pink Magic Pad", color: "#ec4899", border: "#be185d", mult: 12.0, power: 9.0, cost: 250 },
+    { name: "Purple Ultra", color: "#a855f7", border: "#7e22ce", mult: 30.0, power: 20.0, cost: 1000 },
+    { name: "Golden Scourer", color: "#fbbf24", border: "#b45309", mult: 100.0, power: 45.0, cost: 5000 },
+    { name: "Diamond Sparkle", color: "#38bdf8", border: "#0284c7", mult: 350.0, power: 100.0, cost: 25000 }
+];
+
+// Plate Color Palette
+const PLATE_COLORS = [
+    { name: "White", fill: "#f8fafc", rim: "#cbd5e1", border: "#94a3b8" },
+    { name: "Royal Blue", fill: "#1e3a8a", rim: "#1d4ed8", border: "#3b82f6" },
+    { name: "Ruby Red", fill: "#881337", rim: "#be123c", border: "#f43f5e" },
+    { name: "Emerald", fill: "#064e3b", rim: "#047857", border: "#10b981" },
+    { name: "Obsidian", fill: "#18181b", rim: "#27272a", border: "#52525b" }
+];
+
+// Plate Shapes
+const PLATE_SHAPES = ["round", "square", "hexagon", "oval"];
+
+// Tiered Difficulty Food System (Easy -> Medium -> Hard -> Extreme)
+const EASY_TO_HARD_FOODS = [
+    { name: "Light Dusting", diff: "EASY", color: "rgba(253, 224, 71, ", toughness: 0.3, nodeDensity: 16, value: 5.00 },
+    { name: "Ketchup Stains", diff: "EASY", color: "rgba(239, 68, 68, ", toughness: 0.7, nodeDensity: 14, value: 12.00 },
+    { name: "Sticky Jam", diff: "MEDIUM", color: "rgba(168, 85, 247, ", toughness: 1.5, nodeDensity: 12, value: 30.00 },
+    { name: "Baked Cheese", diff: "MEDIUM", color: "rgba(245, 158, 11, ", toughness: 2.8, nodeDensity: 10, value: 75.00 },
+    { name: "Thick BBQ Sauce", diff: "HARD", color: "rgba(120, 53, 15, ", toughness: 5.0, nodeDensity: 8, value: 200.00 },
+    { name: "Burnt Carbonized Grease", diff: "EXTREME", color: "rgba(15, 23, 42, ", toughness: 10.0, nodeDensity: 6, value: 600.00 }
+];
+
+// Visual FX Containers
+let floatingTexts = [];
+let waterRipples = [];
+let soapBubbles = [];
+let waterSplashes = [];
+
+// Canvas & Input State
+let mouseX = canvas.width / 2;
+let mouseY = canvas.height / 2;
+let isInteracting = false;
+let waveOffset = 0;
+
+const hand = { x: canvas.width / 2, y: canvas.height / 2 };
+
+// Ambient Water Bubbles
+for (let i = 0; i < 22; i++) {
+    soapBubbles.push({
+        x: 50 + Math.random() * 300,
+        y: 80 + Math.random() * 280,
+        r: 3 + Math.random() * 7,
+        alpha: 0.3 + Math.random() * 0.5,
+        speed: 0.2 + Math.random() * 0.4
+    });
+}
+
+class CurrentDish {
+    constructor() {
+        this.reset();
+    }
+
+    reset() {
+        this.x = canvas.width * 0.5;
+        this.y = canvas.height * 0.52;
+        this.size = 80;
+        
+        const maxShapes = Math.min(PLATE_SHAPES.length, restLevel);
+        const maxColors = Math.min(PLATE_COLORS.length, restLevel);
+        
+        this.shape = PLATE_SHAPES[Math.floor(Math.random() * maxShapes)];
+        this.color = PLATE_COLORS[Math.floor(Math.random() * maxColors)];
+        
+        // Progressively pick foods based on restaurant rank
+        const maxType = Math.min(EASY_TO_HARD_FOODS.length, restLevel);
+        this.food = EASY_TO_HARD_FOODS[Math.floor(Math.random() * maxType)];
+        this.foodNodes = [];
+        
+        // Denser nodes for harder dishes
+        const step = this.food.nodeDensity;
+        for (let i = -70; i <= 70; i += step) {
+            for (let j = -70; j <= 70; j += step) {
+                if (this.isInsidePlate(i, j, this.size - 14)) {
+                    this.foodNodes.push({
+                        relX: i,
+                        relY: j,
+                        health: 100 * this.food.toughness,
+                        maxHealth: 100 * this.food.toughness
+                    });
+                }
+            }
+        }
+    }
+
+    isInsidePlate(rx, ry, margin) {
+        if (this.shape === 'round') {
+            return Math.hypot(rx, ry) < margin;
+        } else if (this.shape === 'square') {
+            return Math.abs(rx) < margin * 0.85 && Math.abs(ry) < margin * 0.85;
+        } else if (this.shape === 'oval') {
+            return Math.hypot(rx / 1.25, ry / 0.8) < margin * 0.85;
+        } else if (this.shape === 'hexagon') {
+            const q2x = Math.abs(rx) / (margin * 0.9);
+            const q2y = Math.abs(ry) / (margin * 0.9);
+            return q2x <= 1 && q2y <= 1 && (q2x * 0.5 + q2y * 0.866) <= 1;
+        }
+        return false;
+    }
+
+    draw() {
+        // Shadow in water
+        ctx.fillStyle = 'rgba(2, 44, 34, 0.4)';
+        this.drawShapePath(this.x + 4, this.y + 4, this.size);
+        ctx.fill();
+
+        // Outer Plate
+        ctx.fillStyle = this.color.fill;
+        this.drawShapePath(this.x, this.y, this.size);
+        ctx.fill();
+        ctx.strokeStyle = this.color.border;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // Inner Rim
+        this.drawShapePath(this.x, this.y, this.size - 16);
+        ctx.strokeStyle = this.color.rim;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Food Debris with dynamic toughness scaling
+        this.foodNodes.forEach(f => {
+            if (f.health > 0) {
+                const alpha = Math.min(1, f.health / f.maxHealth);
+                ctx.fillStyle = this.food.color + alpha + ')';
+                ctx.beginPath();
+                ctx.arc(this.x + f.relX, this.y + f.relY, 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        });
+    }
+
+    drawShapePath(cx, cy, s) {
+        ctx.beginPath();
+        if (this.shape === 'round') {
+            ctx.arc(cx, cy, s, 0, Math.PI * 2);
+        } else if (this.shape === 'square') {
+            const cornerRadius = 12;
+            const w = s * 1.6;
+            ctx.roundRect(cx - w/2, cy - w/2, w, w, cornerRadius);
+        } else if (this.shape === 'oval') {
+            ctx.ellipse(cx, cy, s * 1.25, s * 0.8, 0, 0, Math.PI * 2);
+        } else if (this.shape === 'hexagon') {
+            for (let i = 0; i < 6; i++) {
+                const angle = (Math.PI / 3) * i;
+                const hx = cx + s * Math.cos(angle);
+                const hy = cy + s * Math.sin(angle);
+                if (i === 0) ctx.moveTo(hx, hy);
+                else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath();
+        }
+    }
+
+    scrub(hx, hy, isAuto = false) {
+        let cleanedSpots = 0;
+        const currentSponge = SPONGE_UPGRADES[currentSpongeIndex];
+
+        if (Math.random() < 0.4) {
+            waterRipples.push({ x: hx, y: hy, radius: 4, alpha: 0.8 });
+        }
+
+        if (Math.random() < 0.3) {
+            waterSplashes.push({
+                x: hx, y: hy,
+                vx: (Math.random() - 0.5) * 4,
+                vy: -Math.random() * 3 - 1,
+                radius: 2 + Math.random() * 3,
+                alpha: 0.9
+            });
+        }
+
+        this.foodNodes.forEach(f => {
+            const worldX = this.x + f.relX;
+            const worldY = this.y + f.relY;
+            const dist = Math.hypot(hx - worldX, hy - worldY);
+
+            if (dist < 32 && f.health > 0) {
+                // Scrub Power vs Food Toughness formula
+                const scrubPower = (25 * currentSponge.power) / this.food.toughness;
+                f.health -= scrubPower;
+
+                if (f.health <= 0) {
+                    cleanedSpots++;
+                }
+            }
+        });
+
+        if (cleanedSpots > 0) {
+            const tapEarning = cleanedSpots * baseScrubValue * currentSponge.mult * (1 + (restLevel * 0.5));
+            balance += tapEarning;
+            
+            if (!isAuto || Math.random() < 0.2) {
+                spawnFloatingText(`+$${tapEarning.toFixed(2)}`, hx, hy - 10, currentSponge.color);
+            }
+        }
+
+        // Completion Bonus
+        if (this.getCleanliness() >= 95) {
+            const completionBonus = this.food.value * restLevel * (currentSponge.mult * 0.5);
+            balance += completionBonus;
+            spawnFloatingText(`BONUS +$${completionBonus.toFixed(2)}!`, this.x, this.y - 45, '#4ade80', 20);
+            this.reset();
+        }
+    }
+
+    getCleanliness() {
+        const total = this.foodNodes.length * (100 * this.food.toughness);
+        const remaining = this.foodNodes.reduce((sum, f) => sum + Math.max(0, f.health), 0);
+        return Math.min(100, Math.max(0, 100 - (remaining / total * 100))).toFixed(0);
+    }
+}
+
+const dish = new CurrentDish();
+
+function spawnFloatingText(text, x, y, color = '#38bdf8', size = 14) {
+    floatingTexts.push({
+        text, x, y, color, size, alpha: 1.0, vy: -1.5
+    });
+}
+
+// Controls
+function updateInputPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    
+    mouseX = (clientX - rect.left) * (canvas.width / rect.width);
+    mouseY = (clientY - rect.top) * (canvas.height / rect.height);
+}
+
+canvas.addEventListener('touchstart', e => {
+    isInteracting = true;
+    updateInputPos(e);
+}, { passive: false });
+
+canvas.addEventListener('touchmove', e => {
+    e.preventDefault();
+    updateInputPos(e);
+}, { passive: false });
+
+canvas.addEventListener('touchend', () => isInteracting = false);
+
+canvas.addEventListener('mousemove', updateInputPos);
+canvas.addEventListener('mousedown', e => {
+    isInteracting = true;
+    updateInputPos(e);
+});
+canvas.addEventListener('mouseup', () => isInteracting = false);
+
+// Upgrade Handlers
+document.getElementById('buySponge').onclick = () => {
+    const nextSponge = SPONGE_UPGRADES[currentSpongeIndex + 1];
+    if (nextSponge && balance >= nextSponge.cost) {
+        balance -= nextSponge.cost;
+        currentSpongeIndex++;
+        updateUI();
+    }
+};
+
+document.getElementById('buyAuto').onclick = () => {
+    if (balance >= costAuto) {
+        balance -= costAuto;
+        autoLevel++;
+        costAuto = Math.floor(costAuto * 2.2);
+        updateUI();
+    }
+};
+
+document.getElementById('buyRestaurant').onclick = () => {
+    if (balance >= costRest) {
+        balance -= costRest;
+        restLevel++;
+        costRest = Math.floor(costRest * 3.5);
+        dish.reset();
+        updateUI();
+    }
+};
+
+function updateUI() {
+    const activeSponge = SPONGE_UPGRADES[currentSpongeIndex];
+    const nextSponge = SPONGE_UPGRADES[currentSpongeIndex + 1];
+
+    document.getElementById('moneyDisplay').textContent = `$${balance.toFixed(2)}`;
+    
+    const autoIncomeRate = autoLevel * 0.8 * activeSponge.mult * restLevel;
+    document.getElementById('cpsDisplay').textContent = `Auto-income: ~$${autoIncomeRate.toFixed(2)}/sec`;
+
+    // Plate Style & Difficulty Status Display
+    document.getElementById('plateStyle').textContent = `[${dish.food.diff}] ${dish.food.name}`;
+    
+    // Difficulty color tag
+    if (dish.food.diff === "EASY") document.getElementById('plateStyle').style.color = "#4ade80";
+    else if (dish.food.diff === "MEDIUM") document.getElementById('plateStyle').style.color = "#facc15";
+    else if (dish.food.diff === "HARD") document.getElementById('plateStyle').style.color = "#fb923c";
+    else document.getElementById('plateStyle').style.color = "#f87171";
+
+    document.getElementById('spongeName').textContent = activeSponge.name;
+    document.getElementById('spongeName').style.color = activeSponge.color;
+
+    document.getElementById('dishValue').textContent = `$${(dish.food.value * restLevel).toFixed(2)}`;
+    document.getElementById('cleanProgress').textContent = dish.getCleanliness() + '%';
+
+    if (nextSponge) {
+        document.getElementById('spongeBadge').style.background = nextSponge.color;
+        document.getElementById('nextSpongeTitle').textContent = `${nextSponge.name}`;
+        document.getElementById('nextSpongeDesc').textContent = `${nextSponge.mult}x Earnings & Power`;
+        document.getElementById('costSponge').textContent = `$${nextSponge.cost}`;
+        document.getElementById('buySponge').disabled = balance < nextSponge.cost;
+    } else {
+        document.getElementById('nextSpongeTitle').textContent = `MAX SPONGE!`;
+        document.getElementById('nextSpongeDesc').textContent = `Ultimate Sparkle Power`;
+        document.getElementById('costSponge').textContent = `MAX`;
+        document.getElementById('buySponge').disabled = true;
+    }
+
+    document.getElementById('lvlAuto').textContent = autoLevel;
+    document.getElementById('costAuto').textContent = `$${costAuto}`;
+    document.getElementById('buyAuto').disabled = balance < costAuto;
+
+    document.getElementById('lvlRest').textContent = restLevel;
+    document.getElementById('costRest').textContent = `$${costRest}`;
+    document.getElementById('buyRestaurant').disabled = balance < costRest;
+}
+
+function drawKitchenAndWaterSink() {
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(35, 35, 330, 340);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(35, 35, 330, 340);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(dish.x, dish.y, 24, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Water Surface
+    ctx.fillStyle = 'rgba(14, 165, 233, 0.45)';
+    ctx.fillRect(38, 38, 324, 334);
+
+    waveOffset += 0.04;
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+    ctx.beginPath();
+    ctx.moveTo(38, 38);
+    for (let x = 38; x <= 362; x += 10) {
+        const y = 46 + Math.sin((x * 0.05) + waveOffset) * 4;
+        ctx.lineTo(x, y);
+    }
+    ctx.lineTo(362, 372);
+    ctx.lineTo(38, 372);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(50, 50);
+    ctx.lineTo(180, 50);
+    ctx.moveTo(50, 50);
+    ctx.lineTo(50, 180);
+    ctx.stroke();
+}
+
+function drawWaterEffects() {
+    waterRipples = waterRipples.filter(r => r.alpha > 0);
+    waterRipples.forEach(r => {
+        r.radius += 1.2;
+        r.alpha -= 0.025;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${Math.max(0, r.alpha)})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, r.radius, 0, Math.PI * 2);
+        ctx.stroke();
+    });
+
+    soapBubbles.forEach(b => {
+        b.y -= b.speed;
+        if (b.y < 45) b.y = 360;
+        
+        ctx.fillStyle = `rgba(255, 255, 255, ${b.alpha})`;
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.6)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    });
+
+    waterSplashes = waterSplashes.filter(s => s.alpha > 0);
+    waterSplashes.forEach(s => {
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.15;
+        s.alpha -= 0.03;
+        ctx.fillStyle = `rgba(186, 230, 253, ${Math.max(0, s.alpha)})`;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.radius, 0, Math.PI * 2);
+        ctx.fill();
+    });
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(dish.x - 12, 0, 24, 45);
+    ctx.beginPath();
+    ctx.arc(dish.x, 45, 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.65)';
+    ctx.fillRect(dish.x - 6, 45, 12, dish.y - 45);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+    ctx.fillRect(dish.x - 2, 45, 4, dish.y - 45);
+}
+
+function drawPersonAndSponge() {
+    hand.x += (mouseX - hand.x) * 0.35;
+    hand.y += (mouseY - hand.y) * 0.35;
+
+    const sponge = SPONGE_UPGRADES[currentSpongeIndex];
+
+    ctx.strokeStyle = '#fca5a5';
+    ctx.lineWidth = 26;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(canvas.width + 10, canvas.height + 10);
+    ctx.lineTo(hand.x, hand.y);
+    ctx.stroke();
+
+    ctx.fillStyle = sponge.color;
+    ctx.fillRect(hand.x - 18, hand.y - 14, 36, 28);
+    ctx.strokeStyle = sponge.border;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(hand.x - 18, hand.y - 14, 36, 28);
+
+    ctx.fillStyle = sponge.border;
+    ctx.beginPath();
+    ctx.arc(hand.x - 8, hand.y - 4, 2, 0, Math.PI * 2);
+    ctx.arc(hand.x + 6, hand.y + 4, 3, 0, Math.PI * 2);
+    ctx.arc(hand.x + 2, hand.y - 6, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath();
+    ctx.arc(hand.x - 12, hand.y, 7, 0, Math.PI * 2);
+    ctx.arc(hand.x + 12, hand.y, 7, 0, Math.PI * 2);
+    ctx.arc(hand.x, hand.y - 10, 6, 0, Math.PI * 2);
+    ctx.fill();
+}
+
+let lastAutoTick = Date.now();
+
+function loop() {
+    drawKitchenAndWaterSink();
+    dish.draw();
+    drawWaterEffects();
+
+    if (autoLevel > 0 && Date.now() - lastAutoTick > (1000 / autoLevel)) {
+        lastAutoTick = Date.now();
+        const rx = dish.x + (Math.random() - 0.5) * (dish.size * 1.2);
+        const ry = dish.y + (Math.random() - 0.5) * (dish.size * 1.2);
+        dish.scrub(rx, ry, true);
+    }
+
+    if (isInteracting) {
+        dish.scrub(hand.x, hand.y, false);
+    }
+
+    drawPersonAndSponge();
+
+    floatingTexts = floatingTexts.filter(t => t.alpha > 0);
+    floatingTexts.forEach(t => {
+        t.y += t.vy;
+        t.alpha -= 0.02;
+        ctx.fillStyle = t.color;
+        ctx.globalAlpha = Math.max(0, t.alpha);
+        ctx.font = `bold ${t.size}px sans-serif`;
+        ctx.fillText(t.text, t.x - 15, t.y);
+        ctx.globalAlpha = 1.0;
+    });
+
+    updateUI();
+    requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+
+</body>
+</html>
